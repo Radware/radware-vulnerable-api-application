@@ -218,6 +218,84 @@ The service will periodically push and pull data with the peer.
 
 ### Instructions
 
+#### Using Docker Compose (External DB Flavor)
+
+Use `docker-compose.rva-db.yml` to start the app in `DB_MODE=external` with a
+PostgreSQL service and multi-worker app container.
+
+1.  **(Optional) set deployment variables:**
+    ```sh
+    export RVA_PORT=8060
+    export UVICORN_WORKERS=4
+    export POSTGRES_USER=rva
+    export POSTGRES_PASSWORD=rva
+    export POSTGRES_DB=rva
+    # Optional custom image
+    # export RVA_IMAGE=razor29/rva:latest
+    ```
+
+2.  **Start the stack:**
+    ```sh
+    docker compose -f docker-compose.rva-db.yml up -d
+    ```
+    If your environment still uses the legacy command, replace `docker compose`
+    with `docker-compose`.
+
+3.  **Verify services are healthy:**
+    ```sh
+    docker compose -f docker-compose.rva-db.yml ps
+    curl http://localhost:${RVA_PORT:-8060}/docs
+    ```
+
+4.  **View logs:**
+    ```sh
+    docker compose -f docker-compose.rva-db.yml logs -f rva-app rva-db
+    ```
+
+5.  **Stop the deployment:**
+    ```sh
+    docker compose -f docker-compose.rva-db.yml down
+    ```
+    To fully reset PostgreSQL demo data, also remove the volume:
+    ```sh
+    docker volume rm rva-pgdata
+    ```
+
+For full mode comparison (`memory`, `sqlite`, `external`) and tuning guidance,
+see `DEPLOYMENT.md`.
+
+#### Auto-Maintenance Reset Schedule (External DB)
+
+For recurring demo hygiene (for example, every 4 hours or once daily),
+schedule a non-interactive reset.
+
+**Cron examples (Linux):**
+```sh
+# Every 4 hours
+0 */4 * * * cd /path/to/rva && flock -n /tmp/rva-reset.lock ./deploy.sh --mode postgres --action reset --yes >> /tmp/rva-reset.log 2>&1
+
+# Daily at 03:00
+0 3 * * * cd /path/to/rva && flock -n /tmp/rva-reset.lock ./deploy.sh --mode postgres --action reset --yes >> /tmp/rva-reset.log 2>&1
+```
+If `flock` is not available, run the same command without `flock` locking.
+
+**Expected downtime (full reset):** usually ~20 to 90 seconds, depending on
+host performance and container startup speed.
+
+**How to minimize downtime:**
+1. Run resets during low-traffic windows.
+2. Keep PostgreSQL mode (`docker-compose.rva-db.yml`) and tuned worker counts.
+3. Use app-only reseed resets when possible (faster than volume deletion):
+```sh
+DB_RESET_ON_START=true docker compose -f docker-compose.rva-db.yml up -d --force-recreate --no-deps rva-app
+DB_RESET_ON_START=false docker compose -f docker-compose.rva-db.yml up -d --force-recreate --no-deps rva-app
+```
+Typical downtime for this app-only reseed path is ~5 to 20 seconds.
+4. For near-zero downtime, run blue/green stacks and switch traffic only after
+   the new stack is healthy.
+
+
+
 #### Using Docker (Recommended)
 
 1.  **Build the Docker image:**

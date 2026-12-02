@@ -15,6 +15,7 @@ MODE="postgres"
 PORT=8060
 WORKERS=4
 ACTION="start"
+FORCE="false"
 
 # Display help
 show_help() {
@@ -28,6 +29,7 @@ OPTIONS:
     -p, --port PORT         Application port (default: 8060)
     -w, --workers WORKERS   Number of workers for postgres mode (default: 4)
     -a, --action ACTION     Action: start, stop, restart, logs, status, reset (default: start)
+    -y, --yes               Skip confirmation prompt for destructive actions (reset)
     -h, --help              Show this help message
 
 EXAMPLES:
@@ -48,6 +50,9 @@ EXAMPLES:
 
     # Reset database
     $0 --action reset --mode postgres
+
+    # Reset database non-interactively (automation/cron)
+    $0 --action reset --mode postgres --yes
 
 EOF
 }
@@ -70,6 +75,10 @@ while [[ $# -gt 0 ]]; do
         -a|--action)
             ACTION="$2"
             shift 2
+            ;;
+        -y|--yes)
+            FORCE="true"
+            shift
             ;;
         -h|--help)
             show_help
@@ -170,8 +179,12 @@ case $ACTION in
     
     reset)
         echo -e "${YELLOW}⚠️  This will delete all data!${NC}"
-        read -p "Are you sure? (yes/no): " -r
-        echo
+        if [[ "$FORCE" != "true" ]]; then
+            read -p "Are you sure? (yes/no): " -r
+            echo
+        else
+            REPLY="yes"
+        fi
         if [[ $REPLY =~ ^[Yy][Ee][Ss]$ ]]; then
             echo -e "${BLUE}Stopping RVA...${NC}"
             docker-compose -f "$COMPOSE_FILE" down

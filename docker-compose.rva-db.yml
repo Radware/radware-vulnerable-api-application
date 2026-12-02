@@ -43,6 +43,7 @@ services:
       DB_STARTUP_LOCK: "true"
       DB_SKIP_SCHEMA_INIT: "false"
       DB_SKIP_AUTO_SEED: "false"
+      DB_RESET_ON_START: "${DB_RESET_ON_START:-false}"
       # Optional: Enable detailed access logging
       ENABLE_ACCESS_LOG: "false"
     ports:

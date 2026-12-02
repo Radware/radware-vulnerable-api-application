@@ -1,22 +1,38 @@
 {
-  "name": "Internal Customer-Sync Heartbeat (Legacy Service)",
-  "description": "A leftover internal scheduler still calls the decommissioned customer-sync/export backend a couple of times per cycle with scope=summary, as it did when the nightly reconciliation job was live. Unauthenticated, off-schema, low volume - this is the benign 'the service is still running' baseline that lets API Discovery surface /api/v1/customer-sync as a live (zombie) endpoint.",
+  "name": "BLA Discovery - Customer-Sync Clean Matrix",
+  "description": "A leftover internal reconciliation scheduler still authenticates with a stored service login and calls the decommissioned /api/v1/customer-sync (scope=summary) a couple of times per cycle, as it did when the nightly job was live. Low volume, off-schema, identity-only reads - the benign baseline that lets API Discovery surface /api/v1/customer-sync as a live (zombie) endpoint.",
   "headers": {
     "Accept": "application/json",
     "Content-Type": "application/json"
   },
   "staticVars": {
     "baseUrl": "http://localhost:8060",
+    "svcUser": "AliceSmith",
+    "svcPass": "AlicePass1!",
     "syncRef1": "AliceSmith",
     "syncRef2": "BobJohnson"
   },
   "steps": [
+    {
+      "id": "step_sync_login",
+      "name": "Scheduler service login",
+      "type": "request",
+      "method": "POST",
+      "url": "{{baseUrl}}/api/auth/login?username={{svcUser}}&password={{svcPass}}",
+      "extract": {
+        "token": "body.access_token"
+      },
+      "onFailure": "stop"
+    },
     {
       "id": "step_sync_heartbeat_1",
       "name": "Customer-Sync Export: summary pull #1",
       "type": "request",
       "method": "POST",
       "url": "{{baseUrl}}/api/v1/customer-sync",
+      "headers": {
+        "Authorization": "Bearer {{token}}"
+      },
       "body": {
         "account_ref": "{{syncRef1}}",
         "scope": "summary"
@@ -32,6 +48,9 @@
       "type": "request",
       "method": "POST",
       "url": "{{baseUrl}}/api/v1/customer-sync",
+      "headers": {
+        "Authorization": "Bearer {{token}}"
+      },
       "body": {
         "account_ref": "{{syncRef2}}",
         "scope": "summary"
@@ -43,7 +62,8 @@
     }
   ],
   "visualLayout": {
-    "step_sync_heartbeat_1": { "x": 50, "y": 50 },
-    "step_sync_heartbeat_2": { "x": 300, "y": 50 }
+    "step_sync_login": { "x": 50, "y": 50 },
+    "step_sync_heartbeat_1": { "x": 300, "y": 50 },
+    "step_sync_heartbeat_2": { "x": 550, "y": 50 }
   }
 }

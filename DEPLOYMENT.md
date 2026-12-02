@@ -163,6 +163,42 @@ docker volume rm rva-sqlite-data
 docker-compose -f docker-compose.sqlite.yml up -d
 ```
 
+### Scheduled Auto-Reset (PostgreSQL Mode)
+
+For recurring demo cleanup (every 4 hours or daily), run a non-interactive
+reset with the helper script:
+
+```bash
+./deploy.sh --mode postgres --action reset --yes
+```
+
+Example cron entries:
+
+```bash
+# Every 4 hours
+0 */4 * * * cd /path/to/rva && flock -n /tmp/rva-reset.lock ./deploy.sh --mode postgres --action reset --yes >> /tmp/rva-reset.log 2>&1
+
+# Daily at 03:00
+0 3 * * * cd /path/to/rva && flock -n /tmp/rva-reset.lock ./deploy.sh --mode postgres --action reset --yes >> /tmp/rva-reset.log 2>&1
+```
+
+If `flock` is unavailable, remove it and keep the same reset command.
+
+**Downtime expectations:**
+- Full reset (`down` + volume remove + `up`): typically ~20-90 seconds
+- App-only reseed reset: typically ~5-20 seconds
+
+App-only reseed reset (faster, does not delete PostgreSQL volume):
+
+```bash
+DB_RESET_ON_START=true docker compose -f docker-compose.rva-db.yml up -d --force-recreate --no-deps rva-app
+DB_RESET_ON_START=false docker compose -f docker-compose.rva-db.yml up -d --force-recreate --no-deps rva-app
+```
+
+To minimize downtime further, schedule resets off-peak or use blue/green
+deployments behind a reverse proxy/load balancer and switch traffic only
+after health checks pass.
+
 ### Backup Database (PostgreSQL Mode)
 
 ```bash
