@@ -13,6 +13,8 @@ from .routers import (
     order_router,
     coupon_router,
     internal_router,
+    diagnostics_router,
+    badhost_router,
 )
 import logging
 import json
@@ -201,6 +203,18 @@ app.include_router(
     tags=["Coupons", "Admin"],
 )
 app.include_router(b2b_router.router, prefix="/api", tags=["B2B"])
+
+# Admin diagnostics + notification-preview endpoints (intentionally vulnerable:
+# SIMULATED command injection and SSTI). The "execution" is a safe fake -- no real
+# shell or eval of attacker input runs -- so the app stays harmless while still
+# demonstrating the exploit and the Xploit Shield / WAF signature block.
+app.include_router(diagnostics_router.router, prefix="/api", tags=["Diagnostics"])
+
+# Multi-region storefront host resolver (intentionally vulnerable: SIMULATED
+# Host-header routing confusion, CVE-2026-48710 "BadHost"). Pre-auth; the
+# "internal" response is a safe fake -- no real upstream is contacted. Kept out
+# of openapi.yaml so it also reads as a shadow route. See badhost_router.py.
+app.include_router(badhost_router.router, prefix="/api", tags=["Routing"])
 
 # Legacy customer-sync/export service. The router carries its own /api/v1 prefix
 # (final path /api/v1/customer-sync) and is intentionally kept out of openapi.yaml
